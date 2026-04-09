@@ -175,17 +175,19 @@ async function goStep(delta) {
   const ed = focusEditableFrom(tn);
   if (!ed) return goStep(delta >= 0 ? +1 : -1);
 
-  // remove right delimiter
-  setSelectionInTextNode(tn, s.innerEnd, s.close);
-  await deleteSelection();
+  if (s.dbl) {
+    // remove one right delimiter for $$
+    setSelectionInTextNode(tn, s.close - 1, s.close);
+    await deleteSelection();
 
-  // remove left delimiter
-  setSelectionInTextNode(tn, s.open, s.innerStart);
-  await deleteSelection();
+    // remove one left delimiter for $$
+    setSelectionInTextNode(tn, s.open, s.open + 1);
+    await deleteSelection();
+  }
 
-  // select inner expression
+  // select expression wrapped with exactly one $ on each side
   const innerLen = s.innerEnd - s.innerStart;
-  const r = setSelectionInTextNode(tn, s.open, s.open + innerLen);
+  const r = setSelectionInTextNode(tn, s.open, s.open + innerLen + 2);
   highlightSelection(r);
   showHUD();
 
