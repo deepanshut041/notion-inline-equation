@@ -20,7 +20,11 @@ chrome.runtime.onInstalled.addListener(() => {
     id: "convert_inline_equations",
     title: "Convert $…$ to inline equations",
     contexts: ["all"],
-    documentUrlPatterns: ["https://www.notion.so/*", "https://*.notion.site/*"]
+    documentUrlPatterns: [
+      "https://www.notion.so/*", 
+      "https://*.notion.site/*",
+      "https://app.notion.com/*"
+    ]
   });
 });
 
