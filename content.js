@@ -130,22 +130,6 @@ async function deleteSelection() {
   await sleep(STEP_DELAY);
 }
 
-// Build items
-function collectItems() {
-  const items = [];
-  const roots = new Set();
-  for (const s of ROOTS) document.querySelectorAll(s).forEach(n => roots.add(n));
-  if (!roots.size) roots.add(document.body);
-
-  for (const root of roots) {
-    for (const tn of textNodes(root)) {
-      const spans = findDollarSpans(tn.nodeValue);
-      spans.forEach(span => items.push({ tn, span }));
-    }
-  }
-  return items;
-}
-
 // Guide state
 let guide = null;
 
@@ -159,37 +143,69 @@ function stopGuide() {
 
 async function goStep(delta) {
   if (!guide) return;
-  const { items } = guide;
-  let i = guide.index + delta;
+
+  // Dynamically gather all text nodes that currently contain valid, un-converted equations
+  const items = [];
+  const roots = new Set();
+  for (const s of ROOTS) document.querySelectorAll(s).forEach(n => roots.add(n));
+  if (!roots.size) roots.add(document.body);
+
+  for (const root of roots) {
+    for (const tn of textNodes(root)) {
+      const spans = findDollarSpans(tn.nodeValue);
+      // Only grab the first span of each text node to avoid dealing with stale offsets
+      // after Notion modifies and splits the DOM tree during conversion
+      if (spans.length > 0) {
+        items.push({ tn, span: spans[0] });
+      }
+    }
+  }
+
+  if (!items.length) {
+    stopGuide();
+    return;
+  }
+
+  // Handle dynamic index targeting based on directional steps
+  let i = guide.index;
+  if (delta < 0) {
+    i = i - 1;
+  } else if (delta > 0 && guide.index === -1) {
+    // Initialize to the first item on setup
+    i = 0;
+  }
+
+  // Bound checks to avoid runtime arrays exceptions
   if (i < 0) i = 0;
-  if (i >= items.length) { stopGuide(); return; }
+  if (i >= items.length) {
+    stopGuide();
+    return;
+  }
   guide.index = i;
 
-  const { tn } = items[i];
-  const text = tn.nodeValue;
-  const spans = findDollarSpans(text);
-  if (!spans.length) return goStep(delta >= 0 ? +1 : -1);
-
-  const s = spans[0]; // recomputed; take first current span in this node
-
+  const { tn, span: s } = items[i];
   const ed = focusEditableFrom(tn);
-  if (!ed) return goStep(delta >= 0 ? +1 : -1);
+  if (!ed) {
+    // If the block is temporarily un-focusable, wait a beat and trigger a retry step
+    await sleep(STEP_DELAY);
+    return goStep(+1);
+  }
 
-  // remove right delimiter
+  // Remove right delimiter
   setSelectionInTextNode(tn, s.innerEnd, s.close);
   await deleteSelection();
 
-  // remove left delimiter
+  // Remove left delimiter
   setSelectionInTextNode(tn, s.open, s.innerStart);
   await deleteSelection();
 
-  // select inner expression
+  // Select inner expression
   const innerLen = s.innerEnd - s.innerStart;
   const r = setSelectionInTextNode(tn, s.open, s.open + innerLen);
   highlightSelection(r);
   showHUD();
 
-  // arm “auto-advance after Notion wraps as equation”
+  // Arm the observer to auto-advance once Notion finishes wrapping the text into an equation
   armAutoAdvance();
 }
 
@@ -241,8 +257,6 @@ function armAutoAdvance() {
     attributes: true
   });
 }
-
-// ADD these helpers somewhere below:
 
 // Find the inline equation dialog by looking for a contenteditable editor inside a role="dialog".
 function findEquationDialog() {
@@ -296,9 +310,8 @@ function onKey(e) {
 
 // Start guided run
 async function runGuided() {
-  const items = collectItems();
-  if (!items.length) return;
-  guide = { items, index: -1, mo: null };
+  // Initialize runtime state dynamically without static arrays snapshots
+  guide = { index: -1, mo: null };
   window.addEventListener("keydown", onKey, true);
   await goStep(+1);
 }

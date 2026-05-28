@@ -11,11 +11,19 @@
     "128": "icons/icon128.ico"
   },
   "permissions": ["activeTab", "scripting", "contextMenus"],
-  "host_permissions": ["https://www.notion.so/*", "https://*.notion.site/*"],
+  "host_permissions": [
+    "https://www.notion.so/*",
+    "https://*.notion.site/*",
+    "https://app.notion.com/*"
+  ],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     {
-      "matches": ["https://www.notion.so/*", "https://*.notion.site/*"],
+      "matches": [
+        "https://www.notion.so/*",
+        "https://*.notion.site/*",
+        "https://app.notion.com/*"
+      ],
       "js": ["content.js"],
       "all_frames": true,
       "run_at": "document_idle"
